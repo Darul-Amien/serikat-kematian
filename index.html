@@ -154,6 +154,34 @@ dialog.sheet::backdrop{background:rgba(10,30,40,.5)}
 .stbox.bad{background:var(--redbg);color:var(--red)}
 .stbox.mu{background:#eceff1;color:#52646f}
 .stbox b{display:block;font-size:16px;margin-bottom:3px}
+
+/* ===== CETAK KARTU ANGGOTA (85,6 x 54 mm, 10 kartu per lembar A4) ===== */
+#printArea{display:none}
+.pg{display:grid;grid-template-columns:repeat(2,85.6mm);grid-auto-rows:54mm;gap:2.5mm;justify-content:center;align-content:start;break-after:page;page-break-after:always}
+.pg:last-child{break-after:auto;page-break-after:auto}
+.kt{width:85.6mm;height:54mm;box-sizing:border-box;border:.2mm solid #b9c6cf;border-radius:3mm;overflow:hidden;background:#fff;color:#17252e;display:flex;flex-direction:column;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.kt small{display:block;font-size:5.5pt;color:#6a7b87;line-height:1.2}
+.kt-h{height:11mm;flex:none;background:linear-gradient(135deg,#0a9b6a,#0b7a8f 60%,#0e6ba8);color:#fff;display:flex;align-items:center;gap:2mm;padding:0 3mm}
+.kt-h img{width:7.5mm;height:7.5mm;border-radius:1.6mm;background:#fff;object-fit:cover}
+.kt-h b{display:block;font-size:8.5pt;line-height:1.1}
+.kt-h small{color:#fff;opacity:.9;letter-spacing:.14em;font-size:5pt}
+.kt-b{flex:1;display:flex;gap:2.5mm;padding:2.4mm 3mm 0;min-height:0}
+.kt-i{flex:1;min-width:0}
+.kt-n{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:10pt;font-weight:800;text-transform:uppercase;line-height:1.15;margin:.4mm 0 2mm}
+.kt-r{display:flex;gap:4mm;margin-bottom:2mm}
+.kt-r b{display:block;font-size:9pt;line-height:1.25}
+.kt-k{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em}
+.kt-q{width:23mm;flex:none;text-align:center}
+.kt-q svg{width:23mm;height:23mm;display:block;border:.2mm solid #e4ebf0}
+.kt-q small{margin-top:.6mm;font-size:5pt}
+.kt-f{flex:none;padding:0 3mm 1.8mm;font-size:5pt;line-height:1.25;color:#6a7b87}
+@page{size:A4;margin:8mm}
+@media print{
+  html,body{background:#fff!important}
+  #shell,#bar,#toast,dialog{display:none!important}
+  #printArea{display:block}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 </style>
 </head>
 <body>
@@ -248,6 +276,7 @@ dialog.sheet::backdrop{background:rgba(10,30,40,.5)}
   <div id="shB"></div>
 </dialog>
 <div id="toast"></div>
+<div id="printArea" aria-hidden="true"></div>
 
 <script>
 /* ============ GANTI DENGAN URL WEB APP GAS ANDA (berakhiran /exec) ============ */
@@ -520,7 +549,7 @@ function kasItem(k){
 /* ---------- ANGGOTA ---------- */
 function vAnggota(){
   cpHdr('Anggota',false);
-  $('page').innerHTML=`<div class="pad"><div class="search">${ic('search')}<input placeholder="Cari nama / nomor / WA" value="${esc(fAng.q)}" oninput="fAng.q=this.value;listAnggota()" aria-label="Cari anggota"></div><div class="chips" id="chA"></div><div id="lstA"></div></div>`;
+  $('page').innerHTML=`<div class="pad"><div class="search">${ic('search')}<input placeholder="Cari nama / nomor / WA" value="${esc(fAng.q)}" oninput="fAng.q=this.value;listAnggota()" aria-label="Cari anggota"></div><div class="chips" id="chA"></div><div id="cetakA"></div><div id="lstA"></div></div>`;
   listAnggota();
 }
 function setAF(f){fAng.f=f;listAnggota();}
@@ -535,6 +564,8 @@ function listAnggota(){
     if(fAng.f==='lain')return a.Status!=='Aktif';
     return true;
   });
+  fAng.ids=l.map(a=>a.ID);
+  $('cetakA').innerHTML=l.length?`<button class="btn out sm block" style="margin-bottom:10px" onclick="cetakKartu(fAng.ids)">${ic('card','sm')} Cetak kartu (${l.length} anggota di daftar ini)</button>`:'';
   $('lstA').innerHTML=l.length?`<div class="list">${l.map(a=>`<button class="item" onclick="showAnggota('${esc(a.ID)}')"><div class="av">${esc(initials(a.Nama))}</div><div class="mid"><b>${esc(a.Nama)}</b><small>${esc(a['No Anggota']||'-')} · ${esc(a.WA||'tanpa WA')}</small></div><div class="end"><span class="badge ${esc(a.Status)}">${esc(a.Status)}</span>${(a._t||[]).length?`<span class="badge tg">${a._t.length} bln</span>`:''}</div></button>`).join('')}</div>`:empty('users',S.anggota.length?'Tidak ada anggota yang cocok':'Belum ada anggota');
 }
 function showAnggota(id){
@@ -558,6 +589,7 @@ function showAnggota(id){
     <button class="btn out" onclick="closeSheet();formAnggota('${esc(a.ID)}')">${ic('edit','sm')} Ubah</button>
     ${a.Status==='Aktif'?`<button class="btn out" onclick="closeSheet();formWafat('${esc(a.ID)}')">${ic('heart','sm')} Catat Wafat</button>`:''}
     ${a.WA&&a.Kode?`<a class="btn out" style="grid-column:1/-1;text-decoration:none" target="_blank" rel="noopener" href="${waLink(a.WA,`Assalamualaikum ${a.Nama}, kartu anggota ${nm()}: No. ${a['No Anggota']}, kode rahasia ${a.Kode}. Cek status iuran Anda di: ${location.href.split('#')[0]} (jangan bagikan kode ini).`)}">${ic('share','sm')} Kirim kartu anggota via WA</a>`:''}
+    <button class="btn out" style="grid-column:1/-1" onclick="cetakKartu(['${esc(a.ID)}'])">${ic('card','sm')} Cetak kartu anggota</button>
     <button class="btn red" style="grid-column:1/-1" onclick="hapusAnggota('${esc(a.ID)}')">${ic('trash','sm')} Hapus Anggota</button>
   </div>`);
 }
@@ -917,6 +949,116 @@ function buktiSantunan(tid){const t=TG().find(x=>x.ID===tid);if(!t)return;const 
   bukti({no:noBukti(t.ID),tanggal:t['Tanggal Bayar'],nama:t.Nama,noAnggota:a['No Anggota'],untuk:'Iuran santunan kematian',rincian:`Wafat ${k.Nama} · ${t.Jiwa} jiwa × ${rp(k.Tarif)}`,jumlah:t.Nominal});}
 function buktiCek(t,n){const d=lastCek;if(!d)return;const a=d.anggota,i=t==='i';const r=i?d.riwayat[n]:d.santunanLunas[n];if(!r)return;
   bukti({no:noBukti(r.id),tanggal:r.tanggal,nama:a.nama,noAnggota:a.noAnggota,untuk:i?'Iuran bulanan':'Iuran santunan kematian',rincian:i?BULAN[r.bulan-1]+' '+r.tahun:`Wafat ${r.nama} · ${r.jiwa} jiwa`,jumlah:i?r.jumlah:r.nominal});}
+
+/* ---------- QR CODE (tanpa pustaka luar: mode byte, koreksi level M, versi 1-10) ---------- */
+const QR=(()=>{
+  const EXP=new Array(512),LOG=new Array(256);
+  for(let i=0,x=1;i<255;i++){EXP[i]=x;LOG[x]=i;x<<=1;if(x&256)x^=0x11d;}
+  for(let i=255;i<512;i++)EXP[i]=EXP[i-255];
+  const mul=(a,b)=>a&&b?EXP[LOG[a]+LOG[b]]:0;
+  function gen(n){let p=[1];for(let i=0;i<n;i++){const q=new Array(p.length+1).fill(0);for(let j=0;j<p.length;j++){q[j]^=p[j];q[j+1]^=mul(p[j],EXP[i]);}p=q;}return p;}
+  function rs(data,n){const g=gen(n),r=new Array(n).fill(0);for(const b of data){const f=b^r.shift();r.push(0);if(f)for(let i=0;i<n;i++)r[i]^=mul(g[i+1],f);}return r;}
+  // [kata kode koreksi per blok, [[jumlah blok, kata kode data per blok], ...]] untuk level M
+  const EC=[null,[10,[[1,16]]],[16,[[1,28]]],[26,[[1,44]]],[18,[[2,32]]],[24,[[2,43]]],[16,[[4,27]]],[18,[[4,31]]],[22,[[2,38],[2,39]]],[22,[[3,36],[2,37]]],[26,[[4,43],[1,44]]]];
+  const AP=[null,[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50]];
+  const bit=(v,i)=>(v>>>i)&1;
+  function make(text){
+    const bytes=Array.from(new TextEncoder().encode(String(text)));
+    let v=1;
+    for(;v<=10;v++){const cap=EC[v][1].reduce((s,b)=>s+b[0]*b[1],0);if(bytes.length*8+4+(v<10?8:16)<=cap*8)break;}
+    if(v>10)throw new Error('Tautan terlalu panjang untuk QR');
+    const [ecn,blocks]=EC[v],cap=blocks.reduce((s,b)=>s+b[0]*b[1],0),size=17+4*v;
+    // --- data -> bit
+    const bits=[];const put=(val,len)=>{for(let i=len-1;i>=0;i--)bits.push((val>>>i)&1);};
+    put(4,4);put(bytes.length,v<10?8:16);bytes.forEach(b=>put(b,8));
+    put(0,Math.min(4,cap*8-bits.length));while(bits.length%8)bits.push(0);
+    const cw=[];for(let i=0;i<bits.length;i+=8){let x=0;for(let j=0;j<8;j++)x=x<<1|bits[i+j];cw.push(x);}
+    for(let p=0xEC;cw.length<cap;p^=0xEC^0x11)cw.push(p);
+    // --- bagi ke blok, hitung koreksi, sisipkan
+    const dat=[],ecs=[];let k=0;
+    blocks.forEach(([n,len])=>{for(let i=0;i<n;i++){const d=cw.slice(k,k+len);k+=len;dat.push(d);ecs.push(rs(d,ecn));}});
+    const out=[];const maxLen=Math.max(...dat.map(d=>d.length));
+    for(let i=0;i<maxLen;i++)dat.forEach(d=>{if(i<d.length)out.push(d[i]);});
+    for(let i=0;i<ecn;i++)ecs.forEach(e=>out.push(e[i]));
+    // --- matriks
+    const m=Array.from({length:size},()=>new Array(size).fill(0)),fn=Array.from({length:size},()=>new Array(size).fill(false));
+    const setF=(x,y,d)=>{if(x>=0&&y>=0&&x<size&&y<size){m[y][x]=d?1:0;fn[y][x]=true;}};
+    for(let i=0;i<size;i++){setF(6,i,i%2===0);setF(i,6,i%2===0);}
+    [[3,3],[size-4,3],[3,size-4]].forEach(([cx,cy])=>{for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){const d=Math.max(Math.abs(dx),Math.abs(dy));setF(cx+dx,cy+dy,d!==2&&d!==4);}});
+    const ap=AP[v],last=ap.length-1;
+    ap.forEach((ax,i)=>ap.forEach((ay,j)=>{if((i===0&&j===0)||(i===0&&j===last)||(i===last&&j===0))return;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)setF(ax+dx,ay+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1);}));
+    const fmt=mask=>{
+      let d=(0<<3)|mask,r=d;for(let i=0;i<10;i++)r=(r<<1)^((r>>>9)*0x537);
+      const b=((d<<10)|r)^0x5412;
+      for(let i=0;i<=5;i++)setF(8,i,bit(b,i));setF(8,7,bit(b,6));setF(8,8,bit(b,7));setF(7,8,bit(b,8));
+      for(let i=9;i<15;i++)setF(14-i,8,bit(b,i));
+      for(let i=0;i<8;i++)setF(size-1-i,8,bit(b,i));
+      for(let i=8;i<15;i++)setF(8,size-15+i,bit(b,i));
+      setF(8,size-8,true);
+    };
+    fmt(0);
+    if(v>=7){let r=v;for(let i=0;i<12;i++)r=(r<<1)^((r>>>11)*0x1F25);const b=(v<<12)|r;for(let i=0;i<18;i++){const a=size-11+i%3,c=Math.floor(i/3);setF(a,c,bit(b,i));setF(c,a,bit(b,i));}}
+    // --- tempatkan data (zig-zag)
+    let idx=0;
+    for(let right=size-1;right>=1;right-=2){
+      if(right===6)right=5;
+      for(let vert=0;vert<size;vert++)for(let j=0;j<2;j++){
+        const x=right-j,y=((right+1)&2)===0?size-1-vert:vert;
+        if(!fn[y][x]&&idx<out.length*8){m[y][x]=bit(out[idx>>>3],7-(idx&7));idx++;}
+      }
+    }
+    // --- pilih mask terbaik
+    const inv=[(x,y)=>(x+y)%2===0,(x,y)=>y%2===0,(x,y)=>x%3===0,(x,y)=>(x+y)%3===0,(x,y)=>(Math.floor(x/3)+Math.floor(y/2))%2===0,(x,y)=>x*y%2+x*y%3===0,(x,y)=>(x*y%2+x*y%3)%2===0,(x,y)=>((x+y)%2+x*y%3)%2===0];
+    const apply=mk=>{for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(!fn[y][x]&&inv[mk](x,y))m[y][x]^=1;};
+    const penalty=()=>{
+      let p=0;
+      const line=a=>{let run=1;for(let i=1;i<=a.length;i++){if(i<a.length&&a[i]===a[i-1])run++;else{if(run>=5)p+=3+run-5;run=1;}}
+        const s=a.join('');for(const pt of ['10111010000','00001011101']){let f=s.indexOf(pt);while(f>=0){p+=40;f=s.indexOf(pt,f+1);}}};
+      for(let y=0;y<size;y++)line(m[y]);
+      for(let x=0;x<size;x++)line(m.map(r=>r[x]));
+      for(let y=0;y<size-1;y++)for(let x=0;x<size-1;x++){const c=m[y][x];if(c===m[y][x+1]&&c===m[y+1][x]&&c===m[y+1][x+1])p+=3;}
+      let dark=0;m.forEach(r=>r.forEach(c=>dark+=c));
+      p+=Math.floor(Math.abs(dark*20-size*size*10)/(size*size))*10;
+      return p;
+    };
+    let best=0,bp=Infinity;
+    for(let mk=0;mk<8;mk++){apply(mk);fmt(mk);const p=penalty();if(p<bp){bp=p;best=mk;}apply(mk);}
+    apply(best);fmt(best);
+    return m;
+  }
+  function svg(text){
+    const m=make(text),n=m.length;let d='';
+    m.forEach((row,y)=>row.forEach((c,x)=>{if(c)d+=`M${x+2},${y+2}h1v1h-1z`;}));
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n+4} ${n+4}" shape-rendering="crispEdges"><rect width="${n+4}" height="${n+4}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  return {make,svg};
+})();
+
+/* ---------- CETAK KARTU ANGGOTA ---------- */
+const tglID=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?Number(m[3])+' '+BLN[Number(m[2])-1]+' '+m[1]:(s?String(s):'-');};
+function kartuHtml(a,qr,link){
+  return `<div class="kt"><div class="kt-h"><img src="icon-192.png" alt=""><div><b>${esc(nm())}</b><small>KARTU ANGGOTA</small></div></div>
+  <div class="kt-b"><div class="kt-i"><small>Nama</small><b class="kt-n">${esc(a.Nama)}</b>
+    <div class="kt-r"><div><small>No. Anggota</small><b>${esc(a['No Anggota']||'-')}</b></div><div><small>Kode rahasia</small><b class="kt-k">${esc(a.Kode||'-')}</b></div></div>
+    <small>Bergabung ${esc(tglID(a['Tanggal Masuk']))}</small></div>
+    ${qr?`<div class="kt-q">${qr}<small>Pindai untuk cek iuran</small></div>`:''}</div>
+  <div class="kt-f">${qr?'Cek status iuran: pindai QR, lalu isi nomor anggota dan kode rahasia. Jangan bagikan kode rahasia.':'Cek status iuran di '+esc(link)+' dengan nomor anggota dan kode rahasia. Jangan bagikan kode rahasia.'}</div></div>`;
+}
+async function cetakKartu(ids){
+  const list=(ids||[]).map(id=>S.anggota.find(x=>x.ID===id)).filter(Boolean)
+    .sort((x,y)=>String(x['No Anggota']||'').localeCompare(String(y['No Anggota']||'')));
+  if(!list.length){toast('Tidak ada anggota untuk dicetak');return;}
+  closeSheet();
+  const link=location.href.split('#')[0];
+  let qr='';try{qr=QR.svg(link);}catch(e){}      // tautan terlalu panjang: kartu tetap dicetak, tautan ditulis sebagai teks
+  const pages=[];for(let i=0;i<list.length;i+=10)pages.push(list.slice(i,i+10));
+  const pa=$('printArea');
+  pa.innerHTML=pages.map(p=>`<div class="pg">${p.map(a=>kartuHtml(a,qr,link)).join('')}</div>`).join('');
+  await Promise.all([...pa.querySelectorAll('img')].map(im=>im.complete?0:new Promise(r=>{im.onload=im.onerror=r;})));
+  toast('Membuka jendela cetak… '+list.length+' kartu, '+pages.length+' lembar A4');
+  window.print();
+}
+window.addEventListener('afterprint',()=>{$('printArea').innerHTML='';});
 
 /* ---------- mulai ---------- */
 $('pin').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
