@@ -612,14 +612,51 @@ function showKejadian(id){
   ${s.lunas.length?`<div class="sec" style="margin:16px 0 8px"><h2>Lunas (${s.lunas.length})</h2></div><div class="list" style="margin:0">${s.lunas.map(t=>row(t,0)).join('')}</div>`:''}
   <button class="btn out block" style="margin-top:16px" onclick="batalKj('${esc(id)}')">Batalkan kejadian ini</button>`);
 }
-async function bayarT(tid,kid){try{const j=await api('bayarTagihan',{ids:[tid],tanggal:todayStr()});await reload();render();showKejadian(kid);toast(j.wa==='terkirim'?'Lunas. Bukti terkirim ke WhatsApp':j.wa==='gagal'?'Lunas, tetapi kirim WA otomatis gagal':'Tercatat lunas, masuk kas');}catch(e){toast(e.message);}}
-async function batalT(tid,kid){try{await api('batalBayar',{id:tid});await reload();render();showKejadian(kid);toast('Pembayaran dibatalkan');}catch(e){toast(e.message);}}
+// Ganti baris berdasarkan ID, atau tambahkan bila belum ada (dipakai untuk memperbarui data lokal dari respons server).
+function putLocal(list,row){const i=list.findIndex(x=>x.ID===row.ID);if(i>=0)Object.assign(list[i],row);else list.push(row);}
+async function bayarT(tid,kid){
+  try{
+    const j=await api('bayarTagihan',{ids:[tid],tanggal:todayStr()});
+    if(j.rows){
+      (j.rows.tagihan||[]).forEach(x=>putLocal(S.tagihan,x));
+      (j.rows.kas||[]).forEach(x=>putLocal(S.kas,x));
+      ls.set('sk_cache',S);
+    }else await reload();       // backend lama: muat ulang seperti biasa
+    render();showKejadian(kid);toast('Tercatat lunas, masuk kas');
+    if(j.wa==='antri')kirimBuktiSantunanBg([tid]);   // WA dikirim di latar belakang, tidak ditunggu
+  }catch(e){toast(e.message);}
+}
+function kirimBuktiSantunanBg(ids){
+  const gagal='Kirim WA otomatis gagal. Kirim manual lewat tombol WhatsApp di daftar Lunas.';
+  api('kirimBuktiSantunan',{ids}).then(r=>toast(r.wa==='terkirim'?'Bukti terkirim otomatis ke WhatsApp anggota':gagal)).catch(()=>toast(gagal));
+}
+async function batalT(tid,kid){
+  try{
+    const j=await api('batalBayar',{id:tid});
+    if(j.kasId){
+      const t=S.tagihan.find(x=>x.ID===tid);if(t){t.Status='Belum';t['Tanggal Bayar']='';}
+      S.kas=S.kas.filter(x=>x.ID!==j.kasId);
+      ls.set('sk_cache',S);
+    }else await reload();
+    render();showKejadian(kid);toast('Pembayaran dibatalkan');
+  }catch(e){toast(e.message);}
+}
 function formCair(id){
   const k=KJ().find(x=>x.ID===id),s=kjStat(k),tal=Math.max(0,s.santunan-s.terkumpul);
   openForm('Cairkan Santunan',[
     {k:'jumlah',label:'Jumlah santunan (Rp)',type:'number',value:s.santunan,hint:tal?`Baru terkumpul ${rp(s.terkumpul)}. Kas menalang ${rp(tal)} (saldo kas ${rp(saldo().saldo)}); kembali otomatis saat anggota membayar.`:'Seluruh iuran sudah terkumpul.'},
     {k:'tanggal',label:'Tanggal',type:'date',value:todayStr()}
-  ],async d=>{d.kejadianId=id;await api('cairkan',d);return 'Santunan dicairkan dari kas';},'Cairkan');
+  ],async d=>{
+    d.kejadianId=id;
+    const j=await api('cairkan',d);
+    if(j.rows){
+      (j.rows.kas||[]).forEach(x=>putLocal(S.kas,x));
+      if(j.rows.kejadian){const kj=S.kejadian.find(x=>x.ID===j.rows.kejadian.ID);if(kj)Object.assign(kj,j.rows.kejadian);}
+      ls.set('sk_cache',S);
+      window.skipReload=true;
+    }
+    return 'Santunan dicairkan dari kas';
+  },'Cairkan');
 }
 function formWafat(id){
   const aktif=S.anggota.filter(a=>a.Status==='Aktif');if(!aktif.length){toast('Belum ada anggota aktif');return;}
