@@ -470,7 +470,7 @@ function openForm(title,fields,onSubmit,label='Simpan'){
     ev.preventDefault();
     const data={};new FormData($('frm')).forEach((v,k)=>data[k]=v);
     const ok=$('frmOk');ok.disabled=true;ok.textContent='Menyimpan…';
-    try{const msg=await onSubmit(data);closeSheet();await reload();render();toast(msg||'Tersimpan');if(window.afterSave){const f=window.afterSave;window.afterSave=null;f();}}
+    try{const msg=await onSubmit(data);closeSheet();if(window.skipReload){window.skipReload=false;}else{await reload();}render();toast(msg||'Tersimpan');if(window.afterSave){const f=window.afterSave;window.afterSave=null;f();}}
     catch(e){$('frmErr').textContent=e.message;ok.disabled=false;ok.textContent=label;}
   };
 }
@@ -659,7 +659,27 @@ function formIuran(anggotaId,b,t,nBulan){
     {k:'Jumlah Bulan',label:'Bayar untuk berapa bulan?',type:'select',value:Math.min(12,Math.max(1,nBulan||1)),options:Array.from({length:12},(_,i)=>[i+1,(i+1)+' bulan']),hint:'Pilih lebih dari 1 bila anggota membayar di muka atau melunasi tunggakan.'},
     {k:'Jumlah',label:'Jumlah per bulan (Rp)',type:'number',value:iuranBln()},
     {k:'Tanggal Bayar',label:'Tanggal bayar',type:'date',value:todayStr()}
-  ],async d=>{const j=await api('saveIuran',{data:d});window.afterSave=j.wa==='terkirim'?()=>toast('Bukti terkirim otomatis ke WhatsApp anggota'):()=>{waBukti(j.ids||[]);if(j.wa==='gagal')toast('Kirim otomatis gagal. Kirim manual lewat tombol ini.');};return j.added+' bulan iuran tercatat'+(j.skipped?` (${j.skipped} sudah lunas, dilewati)`:'');});
+  ],async d=>{
+    const j=await api('saveIuran',{data:d});
+    applySaveIuran(j);          // perbarui data di layar dari respons, tanpa memuat ulang semuanya
+    window.skipReload=!!j.rows;  // bila backend lama (tanpa rows), tetap muat ulang seperti biasa
+    window.afterSave=j.wa==='antri'?()=>kirimBuktiBg(j.ids||[]):()=>waBukti(j.ids||[]);
+    return j.added+' bulan iuran tercatat'+(j.skipped?` (${j.skipped} sudah lunas, dilewati)`:'');
+  });
+}
+// Masukkan hasil simpan ke state lokal (baris iuran + kas baru, tunggakan anggota terbaru).
+function applySaveIuran(j){
+  const r=j.rows||{};
+  (r.iuran||[]).forEach(x=>S.iuran.push(x));
+  (r.kas||[]).forEach(x=>S.kas.push(x));
+  const a=S.anggota.find(x=>x.ID===j.anggotaId);
+  if(a&&Array.isArray(j.t))a._t=j.t;
+  ls.set('sk_cache',S);
+}
+// Kirim bukti WA otomatis di latar belakang, setelah data tersimpan; pengurus tidak menunggu.
+function kirimBuktiBg(ids){
+  const gagal='Kirim WA otomatis gagal. Kirim manual dari tab "Sudah bayar".';
+  api('kirimBukti',{ids}).then(r=>toast(r.wa==='terkirim'?'Bukti terkirim otomatis ke WhatsApp anggota':gagal)).catch(()=>toast(gagal));
 }
 function hapusIuran(id){ask('Hapus catatan iuran?','Transaksi kas yang terkait ikut terhapus.','Hapus',()=>api('deleteIuran',{id}));}
 
